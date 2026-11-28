@@ -7,7 +7,7 @@ DIR="$HOME/jarvis-app"
 
 echo "==> Installing git and python…"
 pkg update -y >/dev/null 2>&1 || true
-pkg install -y git python >/dev/null
+pkg install -y git python termux-api >/dev/null
 
 if [ -d "$DIR/.git" ]; then
   echo "==> Updating Jarvis…"
@@ -29,4 +29,6 @@ chmod +x "$PREFIX/bin/jarvis"
 
 echo
 echo "✅ Installed. Starting Jarvis now (next time just type: jarvis)"
+echo "📞 For Jarvis to ring you when Chrome is closed, also install the"
+echo "   Termux:API app from F-Droid: https://f-droid.org/packages/com.termux.api/"
 exec jarvis

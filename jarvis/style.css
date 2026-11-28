@@ -188,3 +188,39 @@ input[type="range"] { accent-color: var(--cyan); width: 100%; }
 .msg pre { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 10px; padding: 10px; overflow-x: auto; white-space: pre; margin: 6px 0; }
 .msg code { font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; background: rgba(0,0,0,.25); padding: 1px 5px; border-radius: 5px; }
 .msg pre code { background: none; padding: 0; }
+
+/* ---------- Incoming call ---------- */
+.call-screen {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 48px) 24px calc(env(safe-area-inset-bottom) + 48px);
+  background: radial-gradient(900px 600px at 50% 30%, rgba(56,214,255,.18), transparent 60%), linear-gradient(180deg, #071425, #02050a);
+  color: var(--text); text-align: center;
+}
+.call-top { display: flex; flex-direction: column; gap: 6px; }
+.call-label { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: .2em; color: var(--cyan-2); text-shadow: var(--glow); }
+.call-status { margin: 0; color: var(--muted); font-size: 16px; font-variant-numeric: tabular-nums; }
+.call-avatar { position: relative; width: 190px; height: 190px; display: grid; place-items: center; }
+.call-core {
+  width: 92px; height: 92px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, var(--cyan-2) 25%, var(--cyan) 55%, rgba(56,214,255,0) 72%);
+  box-shadow: 0 0 50px rgba(56,214,255,.8), 0 0 110px rgba(56,214,255,.35);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+.wave { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(56,214,255,.5); opacity: 0; }
+.call-screen[data-state="ringing"] .wave { animation: ripple 2.4s ease-out infinite; }
+.call-screen[data-state="ringing"] .w2 { animation-delay: .8s; }
+.call-screen[data-state="ringing"] .w3 { animation-delay: 1.6s; }
+.call-screen[data-state="listening"] .call-core { animation-duration: .9s; }
+.call-screen[data-state="listening"] .w1 { opacity: .8; animation: none; transform: scale(.75); }
+@keyframes ripple { from { transform: scale(.45); opacity: .9; } to { transform: scale(1.1); opacity: 0; } }
+.call-topic { min-height: 3em; margin: 0; max-width: 32ch; color: var(--text); font-size: 17px; }
+.call-actions { display: flex; gap: 64px; justify-content: center; width: 100%; }
+.call-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  background: none; border: 0; color: var(--text); font-size: 14px; cursor: pointer;
+}
+.call-btn svg { width: 72px; height: 72px; padding: 20px; border-radius: 50%; fill: #fff; stroke: none; box-sizing: border-box; }
+.call-btn.answer svg { background: #2ecc71; box-shadow: 0 0 24px rgba(46,204,113,.5); animation: pulse .8s ease-in-out infinite alternate; }
+.call-btn.decline svg { background: var(--red); }
+.call-screen[data-state="connected"] .call-btn.answer svg, .call-screen[data-state="listening"] .call-btn.answer svg { animation: none; }

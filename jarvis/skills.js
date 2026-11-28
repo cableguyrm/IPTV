@@ -159,11 +159,48 @@ const SKILLS = [
       "• Open apps/sites: “open YouTube”, “search for …”, “navigate to …”",
       "• Calls & texts: “call 555 1234”, “text 555 1234”",
       "• Fun: jokes, flip a coin, roll a die",
+      "• Calls: “call me at 7am about the gym”, “call me in 20 minutes”, “what calls are scheduled”",
       "• Memory: “call me Tony”, “remember that …”, “what do you remember”",
       "Load the AI brain in Settings and I can also chat, explain, write and brainstorm — still on-device.",
     ].join("\n"),
   },
   { re: /^(stop|quiet|shut up|be quiet|silence|cancel|enough)( talking| speaking| it| that)?$/, run: (m, ctx) => { ctx.stopSpeaking(); return { reply: "", silent: true }; } },
+
+  // Scheduled calls ("Jarvis calls you") — before reminders so "call me at 7 to remind me…" is a call
+  {
+    re: /^(?:can you |could you |please )?(?:call|ring|phone|wake)\s+me\b/,
+    run: async (m, ctx) => {
+      if (!ctx.calls) return null;
+      const text = m.input;
+      let when = /\b(now|right now|right away|immediately)\b/.test(text) ? { at: Date.now() + 4000, rest: text } : ctx.calls.parseWhen(text);
+      if (!when) return /^(?:call|ring|phone) me\s+(?:at|in|tomorrow|tonight)\b/.test(text) ? `What time should I call, ${ctx.title()}? Try “call me at 7am” or “call me in 20 minutes”.` : null;
+      if (when.at - Date.now() > 8 * 864e5) return "I can schedule calls up to a week ahead.";
+      const message = ctx.calls.extractMessage(when.rest);
+      const c = await ctx.calls.schedule(when.at, message);
+      const t = ctx.calls.describeTime(when.at);
+      const about = message ? ` about “${message}”` : "";
+      if (c.mode === "server") return `I'll call you ${t}${about}, ${ctx.title()}. Keep the Jarvis server running in Termux.`;
+      if (c.mode === "server-no-api") return `I'll call you ${t}${about}. Termux:API isn't installed, so I can only ring while Jarvis is open — install it from F-Droid to get calls with Chrome closed.`;
+      return `I'll call you ${t}${about}, but only if Jarvis stays open — I can't reach the Termux server. Start it with the “jarvis” command for real calls.`;
+    },
+  },
+  {
+    re: /\b(?:cancel|delete|clear|remove)\s+(?:all\s+)?(?:my\s+|the\s+)?(?:scheduled\s+)?calls?\b|don'?t call me/,
+    run: async (m, ctx) => {
+      if (!ctx.calls) return null;
+      const n = await ctx.calls.cancelAll();
+      return n ? `Cancelled ${n} scheduled call${n > 1 ? "s" : ""}.` : "There were no calls scheduled.";
+    },
+  },
+  {
+    re: /\b(?:what|which|list|show|any)\s+(?:are\s+)?(?:my\s+)?(?:scheduled\s+)?calls\b|when (?:are|will) you (?:going to )?call/,
+    run: async (m, ctx) => {
+      if (!ctx.calls) return null;
+      const items = await ctx.calls.list();
+      if (!items.length) return "No calls are scheduled.";
+      return items.map((c) => `• ${ctx.calls.describeTime(c.at)}${c.message ? ` — ${c.message}` : ""}`).join("\n");
+    },
+  },
 
   // Time & date
   { re: /what('?s| is) the time|what time is it|^time$|current time/, run: (m, ctx) => `It's ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, ${ctx.title()}.` },

@@ -1,6 +1,5 @@
 // Speech in and out. Text-to-speech uses the phone's built-in voices (offline).
-// Speech recognition uses the browser's engine; on recent Chrome it runs
-// on-device when the language pack is installed.
+// Speech recognition uses the browser's built-in recogniser.
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = !!SR;
@@ -61,7 +60,15 @@ export function speak(text) {
     u.rate = opts.rate;
     u.pitch = opts.pitch;
     speakingCount++; emit();
-    const done = () => { speakingCount = Math.max(0, speakingCount - 1); emit(); resolve(); };
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(guard);
+      speakingCount = Math.max(0, speakingCount - 1); emit(); resolve();
+    };
+    // Some TTS engines never fire "end"; don't let a call or conversation hang on it.
+    const guard = setTimeout(done, 4000 + clean.length * 110 / (opts.rate || 1));
     u.onend = done;
     u.onerror = done;
     speechSynthesis.speak(u);
@@ -96,31 +103,19 @@ export class SentenceSpeaker {
 }
 
 // ---------------- Speech to text ----------------
-let localMode = null; // true: on-device, false: browser default
-
-async function prepareLocal(lang) {
-  if (localMode !== null || !SR?.available) return;
-  try {
-    const status = await SR.available({ langs: [lang], processLocally: true });
-    if (status === "available") localMode = true;
-    else if (status === "downloadable" || status === "downloading") {
-      localMode = false;
-      SR.install?.({ langs: [lang], processLocally: true }).then((ok) => { if (ok) localMode = true; }).catch(() => {});
-    } else localMode = false;
-  } catch { localMode = false; }
-}
+// Note: Chrome's experimental on-device check (SpeechRecognition.available /
+// install) can crash the tab on some builds, so the browser's standard
+// recogniser is used.
 
 // One recognition session. Resolves with the final transcript ("" if none).
 export function listenOnce({ lang = navigator.language || "en-US", onInterim } = {}) {
   return new Promise(async (resolve, reject) => {
     if (!SR) return reject(new Error("Speech recognition isn't supported in this browser."));
-    await prepareLocal(lang);
     const rec = new SR();
     rec.lang = lang;
     rec.interimResults = true;
     rec.continuous = false;
     rec.maxAlternatives = 1;
-    if (localMode && "processLocally" in rec) rec.processLocally = true;
     let finalText = "";
     rec.onresult = (e) => {
       let interim = "";
@@ -133,12 +128,14 @@ export function listenOnce({ lang = navigator.language || "en-US", onInterim } =
     };
     rec.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return;
-      if (localMode && (e.error === "language-not-supported" || e.error === "service-not-allowed")) localMode = false;
       reject(new Error(e.error));
     };
-    rec.onend = () => resolve(finalText.trim());
+    // Safety net: some recognisers never fire "end"; stop after 15 s, force after 17 s.
+    const t1 = setTimeout(() => { try { rec.stop(); } catch { /* ignore */ } }, 15000);
+    const t2 = setTimeout(() => { try { rec.abort(); } catch { /* ignore */ } resolve(finalText.trim()); }, 17000);
+    rec.onend = () => { clearTimeout(t1); clearTimeout(t2); resolve(finalText.trim()); };
     current = rec;
-    try { rec.start(); } catch (e) { reject(e); }
+    try { rec.start(); } catch (e) { clearTimeout(t1); clearTimeout(t2); reject(e); }
   });
 }
 

@@ -2,8 +2,9 @@ import { store } from "./store.js";
 import { handleLocal } from "./skills.js";
 import * as brain from "./brain.js";
 import * as voice from "./voice.js";
+import * as calls from "./calls.js";
 
-export const BUILD = 7;
+export const BUILD = 8;
 const $ = (id) => document.getElementById(id);
 const els = {
   log: $("log"), input: $("input"), composer: $("composer"), mic: $("mic-btn"),
@@ -145,7 +146,17 @@ document.addEventListener("visibilitychange", () => {
 let speakingNow = false;
 voice.onSpeakingChange((on) => { speakingNow = on; refreshIdle(); });
 voice.setVoiceOptions({ voiceURI: settings.voiceURI, rate: settings.rate, pitch: settings.pitch });
-const say = (t) => { if (settings.speakReplies) voice.speak(t); };
+// During a call Jarvis always speaks, whatever the "speak replies" setting.
+let callMode = false;
+const speakOn = () => settings.speakReplies || callMode;
+const say = (t) => { if (speakOn()) voice.speak(t); };
+function waitSpeechDone() {
+  return new Promise((resolve) => {
+    const start = Date.now();
+    const check = () => (!speakingNow && Date.now() - start > 300) || Date.now() - start > 120000 ? resolve() : setTimeout(check, 150);
+    setTimeout(check, 150);
+  });
+}
 
 // ---------------- Conversation ----------------
 function systemPrompt() {
@@ -185,7 +196,7 @@ async function handle(text, fromVoice = false) {
   try {
     const local = await handleLocal(text, {
       settings, saveSettings, title, say, notify, askNotify,
-      stopSpeaking: voice.stopSpeaking,
+      stopSpeaking: voice.stopSpeaking, calls,
     });
     if (local) {
       if (!local.silent) {
@@ -221,7 +232,7 @@ async function handle(text, fromVoice = false) {
     for (let attempt = 0; ; attempt++) {
       const bubble = addMsg("bot", "");
       bubble.div.classList.add("typing");
-      speaker = new voice.SentenceSpeaker(settings.speakReplies);
+      speaker = new voice.SentenceSpeaker(speakOn());
       out = "";
       try {
         out = await brain.chat(msgs, (t) => { out = t; bubble.set(t); speaker.push(t); });
@@ -329,7 +340,7 @@ async function wakeLoop() {
   wakeRunning = true;
   let failures = 0;
   while (settings.wakeWord && !document.hidden) {
-    if (busy || manualListen || speakingNow) { await sleep(400); continue; }
+    if (busy || manualListen || speakingNow || callMode) { await sleep(400); continue; }
     let heard = "";
     try {
       heard = await voice.listenOnce();
@@ -511,6 +522,14 @@ async function checkForUpdate() {
 
 async function boot() {
   checkForUpdate();
+  calls.bindScreen();
+  calls.init({
+    title, addMsg, waitSpeechDone,
+    converse: (text) => handle(text, true),
+    stopAll: () => { voice.stopSpeaking(); voice.abortListening(); brain.interrupt(); },
+    setCallMode: (on) => { callMode = on; if (on) voice.abortListening(); refreshIdle(); },
+  });
+  calls.status();
   bindSettings();
   els.composer.addEventListener("submit", (e) => {
     e.preventDefault();

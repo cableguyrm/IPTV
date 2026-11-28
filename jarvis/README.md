@@ -14,6 +14,7 @@ Jarvis is an installable web app (PWA). After the first setup, **everything runs
 - Flashlight on/off
 - Calls, texts, email, maps directions, web/YouTube search, opening apps and sites
 - Jokes, coin flips, dice
+- **Jarvis calls you:** say “call me at 7am about the gym”, “call me in 20 minutes” or “wake me up at 6 tomorrow”. At that time the phone rings with an incoming-call screen. Answer it and you have a hands-free voice conversation with Jarvis; say “goodbye” to hang up. Also: “what calls are scheduled”, “cancel my calls”.
 
 **With the AI brain loaded (one-time download, then offline):**
 - General chat, explanations, writing, brainstorming and advice, using a small local language model (Llama 3.2, Qwen, Gemma).
@@ -47,6 +48,12 @@ You need to open the app once over HTTPS (or `localhost`). Pick one option.
    ```
 3. Chrome opens `http://localhost:8080`. Tap **⋮ → Install app** (or **Add to Home screen**).
 4. Next time, open Termux, type `jarvis`, then tap the Jarvis icon on your home screen. Run the installer again to update.
+
+## Calls from Jarvis
+- The Termux server (`serve.py`) keeps the schedule in `~/.jarvis/calls.json` and rings the phone when a call is due.
+- **To ring with Chrome closed,** install the **Termux:API** app from F-Droid (https://f-droid.org/packages/com.termux.api/). The installer already adds the `termux-api` package. Jarvis then uses a max-priority notification with Answer/Decline, a ringtone and vibration. Without it, calls only ring while Jarvis is open.
+- **Keep the server running:** Termux must be running (type `jarvis`), and Android must not stop it: Settings → Apps → Termux and Termux:API → Battery → Unrestricted.
+- **Not a real phone call:** calls don't use your phone number and don't appear in the call log.
 
 ## First run
 1. Open Jarvis, tap **⚙ → Download & load**. *Llama 3.2 1B* is the recommended model. Use Wi-Fi: this is a one-time download.
